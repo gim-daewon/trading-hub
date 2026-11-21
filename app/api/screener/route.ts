@@ -2,12 +2,12 @@ import { NextResponse } from 'next/server'
 import { unstable_cache } from 'next/cache'
 import { fetchBars, fetchDatedBars, computeFlow, mapLimit } from '@/lib/flow'
 import {
-  tiersFor, tierOf, TIER_EVIDENCE, CAVEATS, buildCategories, buildBreakouts, BREAKOUT_EVIDENCE, type Regime, type TierId, type CatKey, type ScreenerRow, buildRebound, REBOUND_MARKETS,
+  tiersFor, TIER_EVIDENCE, CAVEATS, buildCategories, buildBreakouts, BREAKOUT_EVIDENCE, type Regime, type TierId, type CatKey, type ScreenerRow, buildRebound, REBOUND_MARKETS,
 } from '@/lib/screener-shared'
 import { MARKETS, isMarket, type Market } from '@/lib/markets'
 import { SNAPSHOT_CACHE_SECONDS } from '@/lib/snapshot-cache'
 import { fetchSnapshotRows } from '@/lib/snapshot-rows'
-import { mapScreenerRow, type DbScreenerRow } from '@/lib/screener-row'
+import { mapScreenerRow, mapLiveRow, type DbScreenerRow } from '@/lib/screener-row'
 import { reboundColumns } from '@/lib/rebound-empty'
 
 // 수급 스크리너.
@@ -63,8 +63,8 @@ async function universe() {
       dollarVol: toNum(r.lastsale) * toNum(r.volume),
     }))
     // 우선주·워런트·유닛(. ^ 포함)을 제외한 보통주만
+    // dollarVol은 남긴다 — 낙폭 반등이 유동성 기준(minVol)으로 거른다
     .filter(r => /^[A-Z]{1,5}$/.test(r.symbol) && r.dollarVol >= LIVE_MIN_DOLLAR_VOL && r.marketCap >= LIVE_MIN_MARKET_CAP)
-    .map(({ symbol, name, sector, marketCap }) => ({ symbol, name, sector, marketCap }))
 }
 
 /** SPY 20일 등락으로 시장 국면 판정 */
@@ -281,14 +281,8 @@ export async function GET(req: Request) {
       if (!bars || bars.length < 65) return null
       const m = computeFlow(bars)
       if (m.f20 === null) return null
-      return {
-        ...u, tier: tierOf(u.marketCap, 'us'),
-        f5: m.f5, f20: m.f20, f60: m.f60, rvol: m.rvol, chg20: m.chg20, pctB: m.pctB,
-        vwma20: m.vwma20, vwma60: m.vwma60, aboveRun: m.aboveRun,
-        wClose: m.wClose, wVwma20: m.wVwma20, wVwma60: m.wVwma60, wAboveRun: m.wAboveRun,
-        prevRun: m.prevRun, wPrevRun: m.wPrevRun, low: m.low, wLow: m.wLow,
-        price: bars[bars.length - 1].c,
-      }
+      // 매핑은 lib/screener-row.ts — 여기 복사본이 chg1·high·atr14를 빠뜨렸다
+      return mapLiveRow(u, m, bars[bars.length - 1].c)
     })
 
     return NextResponse.json(

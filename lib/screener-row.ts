@@ -1,5 +1,6 @@
 import { tierOf, type Market } from './markets'
 import type { ScreenerRow } from './screener-shared'
+import type { FlowMetrics } from './flow'
 
 /**
  * 스냅샷 행(screener_rows) → ScreenerRow. tracking·screener route가 같이 쓴다.
@@ -45,5 +46,29 @@ export function mapScreenerRow(r: DbScreenerRow, market: Market): ScreenerRow {
     low: r.low, wLow: r.w_low, high: r.high, chg1: r.chg1,
     atr14: r.atr14, dollarVol: r.dollar_vol,
     price: r.price,
+  }
+}
+
+/** 라이브 스캔용 종목(나스닥 목록). dollarVol = 마지막 거래가 x 거래량 — scan.mjs의 dollar_vol과 같은 값 */
+export interface LiveUniverseRow {
+  symbol: string; name: string; sector: string; marketCap: number; dollarVol: number
+}
+
+/**
+ * 스냅샷이 없을 때 도는 라이브 스캔(미국)의 행. screener route에서 손으로 고르던 복사본이
+ * chg1·high·atr14·dollarVol을 빠뜨려 낙폭 반등이 늘 비고 손절·익절가가 안 나왔다.
+ * 스냅샷 경로와 같은 필드를 채우는지는 lib/live-row.test.ts가 본다.
+ */
+export function mapLiveRow(u: LiveUniverseRow, m: FlowMetrics, price: number): ScreenerRow {
+  return {
+    symbol: u.symbol, name: u.name, sector: u.sector, marketCap: u.marketCap,
+    tier: tierOf(u.marketCap, 'us'), dollarVol: u.dollarVol,
+    f5: m.f5, f20: m.f20, f60: m.f60, rvol: m.rvol, chg20: m.chg20, pctB: m.pctB,
+    vwma20: m.vwma20, vwma60: m.vwma60, aboveRun: m.aboveRun,
+    wClose: m.wClose, wVwma20: m.wVwma20, wVwma60: m.wVwma60,
+    wAboveRun: m.wAboveRun, prevRun: m.prevRun, wPrevRun: m.wPrevRun,
+    low: m.low, wLow: m.wLow, high: m.high, chg1: m.chg1,
+    atr14: m.atr14,
+    price,
   }
 }
