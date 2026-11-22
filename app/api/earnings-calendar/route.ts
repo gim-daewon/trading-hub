@@ -1,28 +1,12 @@
 import { NextResponse } from 'next/server'
+import { mapNasdaqEarning, type EarningEntry, type NasdaqEarningRow } from '@/lib/earnings-calendar'
+
+export type { EarningEntry }
 
 const HEADERS = {
   'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
   'Accept': 'application/json,text/plain,*/*',
   'Accept-Language': 'en-US,en;q=0.9',
-}
-
-interface NasdaqRow {
-  symbol: string
-  name: string
-  eps_forecast: string
-  eps_actual: string
-  time: string
-  noOfEsts: string
-}
-
-export interface EarningEntry {
-  symbol: string
-  name: string
-  date: string           // YYYY-MM-DD
-  epsEstimate: number | null
-  epsActual: number | null
-  time: 'pre' | 'post' | 'tbd'
-  noOfEsts: number
 }
 
 async function fetchDay(dateStr: string): Promise<EarningEntry[]> {
@@ -31,18 +15,9 @@ async function fetchDay(dateStr: string): Promise<EarningEntry[]> {
     const res = await fetch(url, { headers: HEADERS, next: { revalidate: 1800 } })
     if (!res.ok) return []
     const json = await res.json()
-    const rows: NasdaqRow[] = json?.data?.rows ?? []
+    const rows: NasdaqEarningRow[] = json?.data?.rows ?? []
     if (!Array.isArray(rows)) return []
-    return rows.map(r => ({
-      symbol:      r.symbol?.toUpperCase() ?? '',
-      name:        r.name ?? '',
-      date:        dateStr,
-      epsEstimate: r.eps_forecast ? (parseFloat(r.eps_forecast) || null) : null,
-      epsActual:   r.eps_actual   ? (parseFloat(r.eps_actual)   || null) : null,
-      time:        (r.time?.toLowerCase().includes('before') ? 'pre'
-                 : r.time?.toLowerCase().includes('after')  ? 'post' : 'tbd') as 'pre' | 'post' | 'tbd',
-      noOfEsts:   parseInt(r.noOfEsts) || 0,
-    })).filter(e => e.symbol)
+    return rows.map(r => mapNasdaqEarning(r, dateStr)).filter((e): e is EarningEntry => e !== null)
   } catch {
     return []
   }
