@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
 import type { Market } from '@/lib/markets'
+import { readLiveResponse } from '@/lib/live-response'
 
 export interface LiveQuote { price: number; pct: number }
 
@@ -52,17 +53,14 @@ export function useLiveQuotes(market: Market, symbols: string[]): LiveState {
       let nextMs = DEFAULT_MS
       try {
         const r = await fetch(`/api/live?market=${market}&symbols=${encodeURIComponent(key)}`)
-        const j = await r.json()
+        // 실패 응답(HTTP 오류, 200 + error)은 null — 받아 둔 값을 빈 시세·"장 마감"으로 덮지 않는다
+        const j = readLiveResponse(r.ok, await r.json())
+        if (!j) throw new Error(`실시간 조회 실패 ${r.status}`)
         // 늦게 도착한 옛 요청은 버린다
         if (!cancelled && mine === seq.current) {
-          setState({
-            quotes: j.quotes ?? {},
-            open: !!j.open,
-            at: j.at ?? Date.now(),
-            loading: false,
-          })
+          setState({ quotes: j.quotes, open: j.open, at: j.at, loading: false })
         }
-        nextMs = Math.max(DEFAULT_MS, Number(j.suggestedIntervalMs) || 0)
+        nextMs = Math.max(DEFAULT_MS, j.suggestedIntervalMs)
       } catch {
         // 실시간이 안 되는 건 화면을 멈출 이유가 아니다. 다음 주기에 다시 시도한다
         if (!cancelled && mine === seq.current) setState(s => ({ ...s, loading: false }))
