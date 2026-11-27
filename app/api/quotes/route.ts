@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { isStaleQuote } from '@/lib/yahoo-meta'
+import { isStaleQuote, yahooChange } from '@/lib/yahoo-meta'
 
 const FINNHUB_KEY = process.env.FINNHUB_API_KEY ?? ''
 const YAHOO_BASE  = 'https://query1.finance.yahoo.com/v8/finance/chart'
@@ -35,15 +35,12 @@ async function fetchYahoo(symbol: string) {
   if (!meta) throw new Error(`Yahoo ${symbol}: no data`)
   // 상장폐지 티커는 몇 년 전 시세를 정상값처럼 계속 준다
   if (isStaleQuote(meta)) throw new Error(`Yahoo ${symbol}: 시세가 오래됨 (상장폐지 의심)`)
-  const price     = meta.regularMarketPrice ?? 0
-  const prevClose = meta.previousClose ?? meta.chartPreviousClose ?? price
-  const change    = price - prevClose
-  const changePct = prevClose ? (change / prevClose) * 100 : 0
+  // 가격이 없으면 errors로 보낸다 — 0으로 채우면 홈에 0원·-100%로 뜬다
+  const q = yahooChange(meta)
+  if (!q) throw new Error(`Yahoo ${symbol}: 가격 없음`)
   return {
     id: symbol,
-    price,
-    change,
-    changePct,
+    ...q,
     ts: Date.now(),
   }
 }

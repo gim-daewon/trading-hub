@@ -24,6 +24,19 @@ export function isStaleQuote(meta: YahooMeta | null | undefined, maxDays = MAX_Q
   return (Date.now() / 1000 - t) > maxDays * 86400
 }
 
+/**
+ * 가격·등락. 가격이 없으면 null — 예전 /api/quotes는 0으로 채워 홈에 0원·-100%가 떴다.
+ * 전일 종가는 previousClose, 없으면 chartPreviousClose. 둘 다 없으면 등락 0.
+ */
+export function yahooChange(meta: YahooMeta): { price: number; change: number; changePct: number } | null {
+  const price = meta.regularMarketPrice
+  if (price == null || !Number.isFinite(price)) return null
+  const prevClose = meta.previousClose ?? meta.chartPreviousClose ?? price
+  const change = price - prevClose
+  const changePct = prevClose ? (change / prevClose) * 100 : 0
+  return { price, change, changePct }
+}
+
 /** 시세 기준일 (YYYY-MM-DD). 없으면 null */
 export function quoteDate(meta: YahooMeta | null | undefined): string | null {
   const t = meta?.regularMarketTime

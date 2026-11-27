@@ -52,3 +52,21 @@ export function mapNasdaqEarning(r: NasdaqEarningRow, date: string): EarningEntr
     noOfEsts: parseInt(r.noOfEsts ?? '') || 0,
   }
 }
+
+/** ?week= 값. 숫자가 아니면 이번 주(0) — NaN이 날짜 계산에 들어가면 toISOString이 던진다 */
+export function parseWeekOffset(raw: string | null): number {
+  const n = parseInt(raw ?? '', 10)
+  return Number.isFinite(n) ? n : 0
+}
+
+/**
+ * now가 든 주(월요일 시작, 일요일은 직전 주)의 월~금 날짜, weekOffset 주만큼 옮겨서.
+ * UTC 메서드만 쓴다 — 예전에는 서버 시간대의 자정을 toISOString()으로 바꿔
+ * 한국 시간에서 돌리면 날짜가 하루씩 앞당겨졌다(일~목). Vercel(UTC) 결과와 같게 맞춘다.
+ */
+export function weekDays(now: Date, weekOffset: number): string[] {
+  const day = now.getUTCDay()
+  const mondayDelta = day === 0 ? -6 : 1 - day
+  const monday = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + mondayDelta + weekOffset * 7)
+  return [0, 1, 2, 3, 4].map(i => new Date(monday + i * 86_400_000).toISOString().slice(0, 10))
+}
