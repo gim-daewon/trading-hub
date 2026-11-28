@@ -70,3 +70,19 @@ export function weekDays(now: Date, weekOffset: number): string[] {
   const monday = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + mondayDelta + weekOffset * 7)
   return [0, 1, 2, 3, 4].map(i => new Date(monday + i * 86_400_000).toISOString().slice(0, 10))
 }
+
+// Nasdaq 응답을 못 받은 날(HTTP 오류·네트워크·JSON 아님)을 "실적 발표 없음"으로 보이면
+// 실적이 몰린 날도 조용한 날로 읽힌다. 경제 달력(lib/econ-calendar.ts)과 같은 방식.
+export const EARNINGS_FAILED_TEXT = '실적 일정을 불러오지 못했다 — 새로고침해 다시 받아 보라.'
+const EARNINGS_NONE_TEXT = '실적 발표 없음'
+
+/** results[i]가 null이면 days[i]를 못 받은 날로 본다 */
+export function failedDays(days: string[], results: (EarningEntry[] | null)[]): string[] {
+  return days.filter((_, i) => results[i] === null)
+}
+
+/** day: 고른 날(주 전체를 못 받았으면 undefined), failed: 응답을 못 받은 날들 */
+export function earningsEmptyText(day: string | undefined, failed: string[] | undefined): string {
+  if (!day || failed?.includes(day)) return EARNINGS_FAILED_TEXT
+  return EARNINGS_NONE_TEXT
+}

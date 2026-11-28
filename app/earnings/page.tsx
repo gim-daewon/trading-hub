@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback, useMemo } from 'react'
 import type { CSSProperties } from 'react'
 import type { EarningEntry } from '@/app/api/earnings-calendar/route'
 import type { EarningDetail } from '@/app/api/earnings-detail/route'
+import { earningsEmptyText } from '@/lib/earnings-calendar'
 
 const DAY_KO = ['월', '화', '수', '목', '금']
 const MONTH_KO = ['1월','2월','3월','4월','5월','6월','7월','8월','9월','10월','11월','12월']
@@ -183,7 +184,7 @@ function SectionGroup({ title, entries }: { title: string; entries: EarningEntry
   )
 }
 
-function DayList({ entries, label }: { entries: EarningEntry[]; label: string }) {
+function DayList({ entries, label, emptyText }: { entries: EarningEntry[]; label: string; emptyText: string }) {
   const pre   = entries.filter(e => e.time === 'pre')
   const post  = entries.filter(e => e.time === 'post')
   const other = entries.filter(e => e.time !== 'pre' && e.time !== 'post')
@@ -195,7 +196,7 @@ function DayList({ entries, label }: { entries: EarningEntry[]; label: string })
         textAlign: 'center', color: 'var(--text-muted)', fontSize: 13,
         border: '1px solid var(--border)',
       }}>
-        실적 발표 없음
+        {emptyText}
       </div>
     )
   }
@@ -255,7 +256,7 @@ function SearchResults({ days, filtered }: { days: string[]; filtered: EarningEn
 
 export default function EarningsPage() {
   const [weekOffset, setWeekOffset]   = useState(0)
-  const [data, setData]               = useState<{ days: string[]; entries: EarningEntry[] } | null>(null)
+  const [data, setData]               = useState<{ days: string[]; failed?: string[]; entries: EarningEntry[] } | null>(null)
   const [loading, setLoading]         = useState(true)
   const [selectedDay, setSelectedDay] = useState(0)
   const [search, setSearch]           = useState('')
@@ -361,7 +362,7 @@ export default function EarningsPage() {
                 color: active ? '#60a5fa' : isToday ? '#f59e0b' : 'var(--text-muted)',
               }}>
                 <div style={{ fontSize: 13, fontWeight: 700 }}>{DAY_KO[i]}</div>
-                <div style={{ fontSize: 10, marginTop: 2 }}>{cnt}건</div>
+                <div style={{ fontSize: 10, marginTop: 2 }}>{data?.failed?.includes(date) ? '못 받음' : `${cnt}건`}</div>
                 {isToday && <div style={{ fontSize: 8, marginTop: 1, color: '#f59e0b' }}>오늘</div>}
               </button>
             )
@@ -381,6 +382,7 @@ export default function EarningsPage() {
         <DayList
           entries={dayEntries}
           label={days[selectedDay] ? fmtDayLabel(days[selectedDay], selectedDay) : ''}
+          emptyText={earningsEmptyText(days[selectedDay], data?.failed)}
         />
       )}
 
